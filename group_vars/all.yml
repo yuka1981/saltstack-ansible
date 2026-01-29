@@ -1,2 +1,6 @@
 ---
 ansible_python_interpreter: /usr/bin/python3.12
+
+dns_nameservers:
+  - 8.8.8.8
+  - 8.8.4.4

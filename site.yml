@@ -5,6 +5,15 @@
   vars:
     ansible_python_interpreter: auto
   tasks:
+    - name: Configure DNS resolvers
+      ansible.builtin.raw: |
+        if ! grep -q "^nameserver" /etc/resolv.conf 2>/dev/null || ! nslookup repo.saltproject.io > /dev/null 2>&1; then
+          for ns in {{ dns_nameservers | join(' ') }}; do
+            grep -q "nameserver $ns" /etc/resolv.conf 2>/dev/null || echo "nameserver $ns" >> /etc/resolv.conf
+          done
+        fi
+      changed_when: false
+
     - name: Install Python 3.12 via raw
       ansible.builtin.raw: |
         if command -v dnf > /dev/null 2>&1; then
