@@ -1,0 +1,6 @@
+# Salt Minion configuration
+# Managed by Ansible - do not edit manually
+
+master: {{ salt_master_address }}
+id: {{ inventory_hostname }}
+random_startup_delay: {{ salt_random_startup_delay }}

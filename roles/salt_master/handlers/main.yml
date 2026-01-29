@@ -1,0 +1,5 @@
+---
+- name: Restart salt-master
+  ansible.builtin.systemd:
+    name: salt-master
+    state: restarted

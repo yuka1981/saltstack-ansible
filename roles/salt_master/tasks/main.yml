@@ -1,0 +1,74 @@
+---
+- name: Install salt-master package
+  ansible.builtin.package:
+    name: salt-master
+    state: present
+
+- name: Ensure master.d directory exists
+  ansible.builtin.file:
+    path: /etc/salt/master.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy salt-master configuration
+  ansible.builtin.template:
+    src: master.conf.j2
+    dest: /etc/salt/master.d/custom.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart salt-master
+
+- name: Create file_roots directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ salt_file_roots | dict2items | map(attribute='value') | flatten }}"
+
+- name: Create pillar_roots directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ salt_pillar_roots | dict2items | map(attribute='value') | flatten }}"
+
+- name: Gather service facts for firewall detection
+  ansible.builtin.service_facts:
+
+- name: Open Salt ports in firewalld
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop:
+    - 4505/tcp
+    - 4506/tcp
+  when:
+    - "'firewalld.service' in ansible_facts.services"
+    - "ansible_facts.services['firewalld.service'].state == 'running'"
+
+- name: Open Salt ports in UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "4505"
+    - "4506"
+  when:
+    - "'ufw.service' in ansible_facts.services"
+    - "ansible_facts.services['ufw.service'].state == 'running'"
+
+- name: Enable and start salt-master service
+  ansible.builtin.systemd:
+    name: salt-master
+    enabled: true
+    state: started

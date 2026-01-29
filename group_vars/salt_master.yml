@@ -1,0 +1,13 @@
+---
+salt_master_interface: "0.0.0.0"
+salt_worker_threads: 5
+salt_auto_accept: false
+salt_minion_data_cache: true
+
+salt_file_roots:
+  base:
+    - /srv/salt
+
+salt_pillar_roots:
+  base:
+    - /srv/pillar

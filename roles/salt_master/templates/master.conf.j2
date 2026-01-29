@@ -1,0 +1,23 @@
+# Salt Master configuration
+# Managed by Ansible - do not edit manually
+
+interface: {{ salt_master_interface }}
+worker_threads: {{ salt_worker_threads }}
+auto_accept: {{ salt_auto_accept | string | capitalize }}
+minion_data_cache: {{ salt_minion_data_cache | string | capitalize }}
+
+file_roots:
+{% for env, paths in salt_file_roots.items() %}
+  {{ env }}:
+{% for path in paths %}
+    - {{ path }}
+{% endfor %}
+{% endfor %}
+
+pillar_roots:
+{% for env, paths in salt_pillar_roots.items() %}
+  {{ env }}:
+{% for path in paths %}
+    - {{ path }}
+{% endfor %}
+{% endfor %}

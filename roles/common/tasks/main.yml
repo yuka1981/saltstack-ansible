@@ -1,0 +1,62 @@
+---
+# --- RedHat / Rocky / CentOS ---
+
+- name: Import SaltProject GPG key (RedHat)
+  ansible.builtin.rpm_key:
+    key: "https://repo.saltproject.io/salt/py3/redhat/{{ ansible_distribution_major_version }}/{{ ansible_architecture }}/SALT-PROJECT-GPG-PUBKEY-2023.pub"
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Add SaltProject repository (RedHat)
+  ansible.builtin.yum_repository:
+    name: salt
+    description: Salt Project repository for RHEL/Rocky {{ ansible_distribution_major_version }}
+    baseurl: "https://repo.saltproject.io/salt/py3/redhat/{{ ansible_distribution_major_version }}/{{ ansible_architecture }}/latest"
+    gpgcheck: true
+    gpgkey: "https://repo.saltproject.io/salt/py3/redhat/{{ ansible_distribution_major_version }}/{{ ansible_architecture }}/SALT-PROJECT-GPG-PUBKEY-2023.pub"
+    enabled: true
+  when: ansible_os_family == "RedHat"
+
+# --- Debian / Ubuntu ---
+
+- name: Set Debian architecture mapping
+  ansible.builtin.set_fact:
+    _salt_deb_arch: "{{ 'amd64' if ansible_architecture == 'x86_64' else 'arm64' if ansible_architecture == 'aarch64' else ansible_architecture }}"
+    _salt_distro_version: "{{ ansible_distribution_major_version if ansible_distribution == 'Debian' else ansible_distribution_version }}"
+  when: ansible_os_family == "Debian"
+
+- name: Install apt prerequisites (Debian)
+  ansible.builtin.apt:
+    name:
+      - curl
+      - gnupg2
+    state: present
+    update_cache: true
+  when: ansible_os_family == "Debian"
+
+- name: Create apt keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+  when: ansible_os_family == "Debian"
+
+- name: Download SaltProject GPG key (Debian)
+  ansible.builtin.shell:
+    cmd: >
+      curl -fsSL
+      https://repo.saltproject.io/salt/py3/{{ ansible_distribution | lower }}/{{ _salt_distro_version }}/{{ _salt_deb_arch }}/SALT-PROJECT-GPG-PUBKEY-2023.pub
+      | gpg --batch --dearmor -o /etc/apt/keyrings/salt-archive-keyring-2023.gpg
+    creates: /etc/apt/keyrings/salt-archive-keyring-2023.gpg
+  when: ansible_os_family == "Debian"
+
+- name: Add SaltProject repository (Debian)
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [signed-by=/etc/apt/keyrings/salt-archive-keyring-2023.gpg arch={{ _salt_deb_arch }}]
+      https://repo.saltproject.io/salt/py3/{{ ansible_distribution | lower }}/{{ _salt_distro_version }}/{{ _salt_deb_arch }}/latest
+      {{ ansible_distribution_release }} main
+    filename: salt
+    state: present
+    update_cache: true
+  when: ansible_os_family == "Debian"
