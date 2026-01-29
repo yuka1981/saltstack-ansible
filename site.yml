@@ -1,18 +1,15 @@
 ---
 - name: Add SaltStack repository
   hosts: all
-  become: true
   roles:
     - common
 
 - name: Configure Salt Master
   hosts: salt_master
-  become: true
   roles:
     - salt_master
 
 - name: Configure Salt Minion
   hosts: salt_minion
-  become: true
   roles:
     - salt_minion

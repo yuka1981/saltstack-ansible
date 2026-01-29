@@ -3,6 +3,7 @@
   ansible.builtin.package:
     name: salt-minion
     state: present
+  notify: Restart salt-minion
 
 - name: Ensure minion.d directory exists
   ansible.builtin.file:
@@ -26,3 +27,4 @@
     name: salt-minion
     enabled: true
     state: started
+    daemon_reload: true

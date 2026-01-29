@@ -3,6 +3,7 @@
   ansible.builtin.package:
     name: salt-master
     state: present
+  notify: Restart salt-master
 
 - name: Ensure master.d directory exists
   ansible.builtin.file:
@@ -36,7 +37,7 @@
     state: directory
     owner: root
     group: root
-    mode: "0755"
+    mode: "0750"
   loop: "{{ salt_pillar_roots | dict2items | map(attribute='value') | flatten }}"
 
 - name: Gather service facts for firewall detection
@@ -66,9 +67,17 @@
   when:
     - "'ufw.service' in ansible_facts.services"
     - "ansible_facts.services['ufw.service'].state == 'running'"
+    - "ansible_facts.services.get('firewalld.service', {}).get('state') != 'running'"
 
 - name: Enable and start salt-master service
   ansible.builtin.systemd:
     name: salt-master
     enabled: true
     state: started
+    daemon_reload: true
+
+- name: Wait for salt-master to be listening
+  ansible.builtin.wait_for:
+    port: 4505
+    host: "{{ '127.0.0.1' if salt_master_interface == '0.0.0.0' else salt_master_interface }}"
+    timeout: 30
