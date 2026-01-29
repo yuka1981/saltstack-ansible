@@ -8,7 +8,7 @@
       - python3-policycoreutils
       - grubby
     state: present
-  when: ansible_facts["os_family"] == "RedHat"
+  when: ansible_facts.os_family == "RedHat"
 
 - name: Set SELinux to {{ selinux_state }} ({{ selinux_policy }})
   ansible.posix.selinux:
@@ -17,7 +17,7 @@
     update_kernel_param: true
   register: selinux_result
   when:
-    - ansible_facts["os_family"] == "RedHat"
+    - ansible_facts.os_family == "RedHat"
     - selinux_state != "disabled"
 
 - name: Disable SELinux
@@ -26,7 +26,7 @@
     update_kernel_param: true
   register: selinux_result
   when:
-    - ansible_facts["os_family"] == "RedHat"
+    - ansible_facts.os_family == "RedHat"
     - selinux_state == "disabled"
 
 - name: Reboot if SELinux required it
@@ -35,7 +35,7 @@
     reboot_timeout: 300
     post_reboot_delay: 10
   when:
-    - ansible_facts["os_family"] == "RedHat"
+    - ansible_facts.os_family == "RedHat"
     - selinux_result is changed
     - selinux_result.reboot_required | default(false)
 
@@ -45,43 +45,43 @@
     state: touch
     mode: "0644"
   when:
-    - ansible_facts["os_family"] == "RedHat"
+    - ansible_facts.os_family == "RedHat"
     - selinux_state in ["enforcing", "permissive"]
-    - ansible_facts["selinux"]["status"] is defined
-    - ansible_facts["selinux"]["status"] == "disabled"
+    - ansible_facts.selinux.status is defined
+    - ansible_facts.selinux.status == "disabled"
 
 # --- RedHat / Rocky / CentOS ---
 
 - name: Import SaltProject GPG key (RedHat)
   ansible.builtin.rpm_key:
-    key: "https://repo.saltproject.io/salt/py3/redhat/{{ ansible_facts["distribution_major_version"] }}/{{ ansible_facts["architecture"] }}/SALT-PROJECT-GPG-PUBKEY-2023.pub"
+    key: "https://repo.saltproject.io/salt/py3/redhat/{{ ansible_facts.distribution_major_version }}/{{ ansible_facts.architecture }}/SALT-PROJECT-GPG-PUBKEY-2023.pub"
     state: present
-  when: ansible_facts["os_family"] == "RedHat"
+  when: ansible_facts.os_family == "RedHat"
 
 - name: Add SaltProject repository (RedHat)
   ansible.builtin.yum_repository:
     name: salt
-    description: Salt Project repository for RHEL/Rocky {{ ansible_facts["distribution_major_version"] }}
-    baseurl: "https://repo.saltproject.io/salt/py3/redhat/{{ ansible_facts["distribution_major_version"] }}/{{ ansible_facts["architecture"] }}/latest"
+    description: Salt Project repository for RHEL/Rocky {{ ansible_facts.distribution_major_version }}
+    baseurl: "https://repo.saltproject.io/salt/py3/redhat/{{ ansible_facts.distribution_major_version }}/{{ ansible_facts.architecture }}/latest"
     gpgcheck: true
-    gpgkey: "https://repo.saltproject.io/salt/py3/redhat/{{ ansible_facts["distribution_major_version"] }}/{{ ansible_facts["architecture"] }}/SALT-PROJECT-GPG-PUBKEY-2023.pub"
+    gpgkey: "https://repo.saltproject.io/salt/py3/redhat/{{ ansible_facts.distribution_major_version }}/{{ ansible_facts.architecture }}/SALT-PROJECT-GPG-PUBKEY-2023.pub"
     enabled: true
-  when: ansible_facts["os_family"] == "RedHat"
+  when: ansible_facts.os_family == "RedHat"
 
 # --- Debian / Ubuntu ---
 
 - name: Validate supported architecture (Debian)
   ansible.builtin.assert:
     that:
-      - ansible_facts["architecture"] in ['x86_64', 'aarch64']
-    fail_msg: "Unsupported architecture for Salt repository: {{ ansible_facts["architecture"] }}"
-  when: ansible_facts["os_family"] == "Debian"
+      - ansible_facts.architecture in ['x86_64', 'aarch64']
+    fail_msg: "Unsupported architecture for Salt repository: {{ ansible_facts.architecture }}"
+  when: ansible_facts.os_family == "Debian"
 
 - name: Set Debian architecture mapping
   ansible.builtin.set_fact:
-    _salt_deb_arch: "{{ 'amd64' if ansible_facts["architecture"] == 'x86_64' else 'arm64' if ansible_facts["architecture"] == 'aarch64' else ansible_facts["architecture"] }}"
-    _salt_distro_version: "{{ ansible_facts["distribution_major_version"] if ansible_facts["distribution"] == 'Debian' else ansible_facts["distribution_version"] }}"
-  when: ansible_facts["os_family"] == "Debian"
+    _salt_deb_arch: "{{ 'amd64' if ansible_facts.architecture == 'x86_64' else 'arm64' if ansible_facts.architecture == 'aarch64' else ansible_facts.architecture }}"
+    _salt_distro_version: "{{ ansible_facts.distribution_major_version if ansible_facts.distribution == 'Debian' else ansible_facts.distribution_version }}"
+  when: ansible_facts.os_family == "Debian"
 
 - name: Install apt prerequisites (Debian)
   ansible.builtin.apt:
@@ -89,35 +89,35 @@
       - gnupg2
     state: present
     update_cache: true
-  when: ansible_facts["os_family"] == "Debian"
+  when: ansible_facts.os_family == "Debian"
 
 - name: Create apt keyrings directory
   ansible.builtin.file:
     path: /etc/apt/keyrings
     state: directory
     mode: "0755"
-  when: ansible_facts["os_family"] == "Debian"
+  when: ansible_facts.os_family == "Debian"
 
 - name: Download SaltProject GPG key (Debian)
   ansible.builtin.get_url:
-    url: "https://repo.saltproject.io/salt/py3/{{ ansible_facts["distribution"] | lower }}/{{ _salt_distro_version }}/{{ _salt_deb_arch }}/SALT-PROJECT-GPG-PUBKEY-2023.pub"
+    url: "https://repo.saltproject.io/salt/py3/{{ ansible_facts.distribution | lower }}/{{ _salt_distro_version }}/{{ _salt_deb_arch }}/SALT-PROJECT-GPG-PUBKEY-2023.pub"
     dest: /etc/apt/keyrings/salt-archive-keyring-2023.asc
     mode: "0644"
-  when: ansible_facts["os_family"] == "Debian"
+  when: ansible_facts.os_family == "Debian"
 
 - name: Dearmor SaltProject GPG key (Debian)
   ansible.builtin.command:
     cmd: gpg --batch --dearmor -o /etc/apt/keyrings/salt-archive-keyring-2023.gpg /etc/apt/keyrings/salt-archive-keyring-2023.asc
     creates: /etc/apt/keyrings/salt-archive-keyring-2023.gpg
-  when: ansible_facts["os_family"] == "Debian"
+  when: ansible_facts.os_family == "Debian"
 
 - name: Add SaltProject repository (Debian)
   ansible.builtin.apt_repository:
     repo: >-
       deb [signed-by=/etc/apt/keyrings/salt-archive-keyring-2023.gpg arch={{ _salt_deb_arch }}]
-      https://repo.saltproject.io/salt/py3/{{ ansible_facts["distribution"] | lower }}/{{ _salt_distro_version }}/{{ _salt_deb_arch }}/latest
-      {{ ansible_facts["distribution_release"] }} main
+      https://repo.saltproject.io/salt/py3/{{ ansible_facts.distribution | lower }}/{{ _salt_distro_version }}/{{ _salt_deb_arch }}/latest
+      {{ ansible_facts.distribution_release }} main
     filename: salt
     state: present
     update_cache: true
-  when: ansible_facts["os_family"] == "Debian"
+  when: ansible_facts.os_family == "Debian"
