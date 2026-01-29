@@ -22,6 +22,43 @@
     mode: "0644"
   notify: Restart salt-master
 
+# --- Salt API setup ---
+
+- name: Install salt-api package
+  ansible.builtin.package:
+    name: salt-api
+    state: present
+  when: salt_api_enabled
+  notify: Restart salt-api
+
+- name: Generate self-signed SSL certificate for salt-api
+  ansible.builtin.command:
+    cmd: >
+      openssl req -x509 -nodes -newkey rsa:2048
+      -keyout {{ salt_api_ssl_key }}
+      -out {{ salt_api_ssl_crt }}
+      -days 3650
+      -subj "/CN={{ ansible_facts.fqdn | default('salt-master') }}"
+    creates: "{{ salt_api_ssl_crt }}"
+  when: salt_api_enabled
+
+- name: Create salt-api system user
+  ansible.builtin.user:
+    name: "{{ salt_api_user }}"
+    password: "{{ salt_api_password | password_hash('sha512') }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+  when: salt_api_enabled
+
+- name: Enable and start salt-api service
+  ansible.builtin.systemd:
+    name: salt-api
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: salt_api_enabled
+
 - name: Create file_roots directories
   ansible.builtin.file:
     path: "{{ item }}"
@@ -52,6 +89,7 @@
   loop:
     - 4505/tcp
     - 4506/tcp
+    - "{{ salt_api_port }}/tcp"
   when:
     - "'firewalld.service' in ansible_facts.services"
     - "ansible_facts.services['firewalld.service'].state == 'running'"
@@ -64,6 +102,7 @@
   loop:
     - "4505"
     - "4506"
+    - "{{ salt_api_port | string }}"
   when:
     - "'ufw.service' in ansible_facts.services"
     - "ansible_facts.services['ufw.service'].state == 'running'"

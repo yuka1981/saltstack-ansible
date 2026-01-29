@@ -11,3 +11,11 @@ salt_file_roots:
 salt_pillar_roots:
   base:
     - /srv/pillar
+
+# Salt API configuration
+salt_api_enabled: true
+salt_api_port: 8000
+salt_api_ssl_crt: /etc/pki/tls/certs/localhost.crt
+salt_api_ssl_key: /etc/pki/tls/private/localhost.key
+salt_api_user: saltapi
+salt_api_password: saltapi

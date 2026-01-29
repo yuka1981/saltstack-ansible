@@ -21,3 +21,20 @@ pillar_roots:
     - {{ path }}
 {% endfor %}
 {% endfor %}
+{% if salt_api_enabled %}
+
+# Salt API (rest_cherrypy)
+rest_cherrypy:
+  port: {{ salt_api_port }}
+  ssl_crt: {{ salt_api_ssl_crt }}
+  ssl_key: {{ salt_api_ssl_key }}
+
+# External authentication for API access
+external_auth:
+  pam:
+    {{ salt_api_user }}:
+      - .*
+      - '@wheel'
+      - '@runner'
+      - '@jobs'
+{% endif %}
