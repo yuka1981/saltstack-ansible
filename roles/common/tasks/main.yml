@@ -1,4 +1,29 @@
 ---
+# --- SELinux configuration (RedHat-family only) ---
+
+- name: Install SELinux management packages (RedHat)
+  ansible.builtin.package:
+    name:
+      - libselinux-python3
+      - policycoreutils-python3
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Set SELinux to {{ selinux_state }} ({{ selinux_policy }})
+  ansible.posix.selinux:
+    policy: "{{ selinux_policy }}"
+    state: "{{ selinux_state }}"
+  register: selinux_result
+  when: ansible_os_family == "RedHat"
+
+- name: Reboot if SELinux required it
+  ansible.builtin.reboot:
+    msg: "Rebooting to apply SELinux state change"
+  when:
+    - ansible_os_family == "RedHat"
+    - selinux_result is defined
+    - selinux_result.reboot_required | default(false)
+
 # --- RedHat / Rocky / CentOS ---
 
 - name: Import SaltProject GPG key (RedHat)
