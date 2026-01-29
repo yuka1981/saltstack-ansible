@@ -29,6 +29,9 @@ rest_cherrypy:
   ssl_crt: {{ salt_api_ssl_crt }}
   ssl_key: {{ salt_api_ssl_key }}
 
+# Use dedicated PAM service instead of restrictive 'login'
+auth.pam.service: salt
+
 # External authentication for API access
 external_auth:
   pam:

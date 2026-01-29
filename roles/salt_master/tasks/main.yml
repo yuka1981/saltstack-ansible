@@ -29,7 +29,6 @@
     name: salt-api
     state: present
   when: salt_api_enabled
-  notify: Restart salt-api
 
 - name: Generate self-signed SSL certificate for salt-api
   ansible.builtin.command:
@@ -42,21 +41,69 @@
     creates: "{{ salt_api_ssl_crt }}"
   when: salt_api_enabled
 
+- name: Set SSL key permissions for salt-api
+  ansible.builtin.file:
+    path: "{{ salt_api_ssl_key }}"
+    owner: salt
+    group: salt
+    mode: "0600"
+  when: salt_api_enabled
+
+- name: Set SSL certificate permissions for salt-api
+  ansible.builtin.file:
+    path: "{{ salt_api_ssl_crt }}"
+    owner: salt
+    group: salt
+    mode: "0644"
+  when: salt_api_enabled
+
+- name: Ensure /sbin/nologin is in /etc/shells for PAM auth
+  ansible.builtin.lineinfile:
+    path: /etc/shells
+    line: /sbin/nologin
+    state: present
+  when: salt_api_enabled
+
+- name: Deploy dedicated PAM service for salt-api
+  ansible.builtin.copy:
+    dest: /etc/pam.d/salt
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      auth       sufficient   pam_unix.so
+      account    sufficient   pam_unix.so
+  when: salt_api_enabled
+
+- name: Create shadow group for /etc/shadow access
+  ansible.builtin.group:
+    name: shadow
+    system: true
+    state: present
+  when: salt_api_enabled
+
+- name: Allow shadow group to read /etc/shadow
+  ansible.builtin.file:
+    path: /etc/shadow
+    group: shadow
+    mode: "0640"
+  when: salt_api_enabled
+
+- name: Add salt user to shadow group for PAM auth
+  ansible.builtin.user:
+    name: salt
+    groups: shadow
+    append: true
+  when: salt_api_enabled
+  notify: Restart salt-master
+
 - name: Create salt-api system user
   ansible.builtin.user:
     name: "{{ salt_api_user }}"
     password: "{{ salt_api_password | password_hash('sha512') }}"
     system: true
-    shell: /usr/sbin/nologin
+    shell: /sbin/nologin
     create_home: false
-  when: salt_api_enabled
-
-- name: Enable and start salt-api service
-  ansible.builtin.systemd:
-    name: salt-api
-    enabled: true
-    state: started
-    daemon_reload: true
   when: salt_api_enabled
 
 - name: Create file_roots directories
@@ -128,5 +175,74 @@
   ansible.builtin.wait_for:
     port: 4505
     host: "{{ '127.0.0.1' if salt_master_interface == '0.0.0.0' else salt_master_interface }}"
+    timeout: 120
+    delay: 10
+
+- name: Create systemd override directory for salt-api
+  ansible.builtin.file:
+    path: /etc/systemd/system/salt-api.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: salt_api_enabled
+
+- name: Deploy systemd override for salt-api ordering
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/salt-api.service.d/after-master.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      After=salt-master.service
+      Requires=salt-master.service
+  when: salt_api_enabled
+
+- name: Restart salt-api to ensure fresh event bus connection
+  ansible.builtin.systemd:
+    name: salt-api
+    enabled: true
+    state: restarted
+    daemon_reload: true
+  when: salt_api_enabled
+
+- name: Verify salt-api service is running
+  ansible.builtin.systemd:
+    name: salt-api
+  register: salt_api_status
+  failed_when: salt_api_status.status.ActiveState != "active"
+  when: salt_api_enabled
+
+- name: Wait for salt-api to be listening
+  ansible.builtin.wait_for:
+    port: "{{ salt_api_port }}"
+    host: 127.0.0.1
     timeout: 60
     delay: 5
+  when: salt_api_enabled
+
+- name: Verify salt-api responds to requests
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ salt_api_port }}/login"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      username: "{{ salt_api_user }}"
+      password: "{{ salt_api_password }}"
+      eauth: pam
+    validate_certs: false
+    status_code: 200
+    timeout: 30
+  register: salt_api_login
+  retries: 3
+  delay: 10
+  until: salt_api_login.status == 200
+  when: salt_api_enabled
+
+- name: Display salt-api token
+  ansible.builtin.debug:
+    msg: "salt-api is operational – token={{ salt_api_login.json.return[0].token }}"
+  when:
+    - salt_api_enabled
+    - salt_api_login is not skipped

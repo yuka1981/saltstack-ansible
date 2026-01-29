@@ -15,7 +15,7 @@ salt_pillar_roots:
 # Salt API configuration
 salt_api_enabled: true
 salt_api_port: 8000
-salt_api_ssl_crt: /etc/pki/tls/certs/localhost.crt
-salt_api_ssl_key: /etc/pki/tls/private/localhost.key
+salt_api_ssl_crt: /etc/salt/pki/master/api-cert.pem
+salt_api_ssl_key: /etc/salt/pki/master/api-key.pem
 salt_api_user: saltapi
 salt_api_password: saltapi
