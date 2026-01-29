@@ -1,4 +1,24 @@
 ---
+# --- Python 3.12 installation ---
+
+- name: Install Python 3.12 (RedHat)
+  ansible.builtin.package:
+    name:
+      - python3.12
+      - python3.12-pip
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Install Python 3.12 (Debian)
+  ansible.builtin.apt:
+    name:
+      - python3.12
+      - python3.12-venv
+      - python3-pip
+    state: present
+    update_cache: true
+  when: ansible_os_family == "Debian"
+
 # --- SELinux configuration (RedHat-family only) ---
 
 - name: Install SELinux management packages (RedHat)
