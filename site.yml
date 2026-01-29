@@ -1,4 +1,25 @@
 ---
+- name: Bootstrap Python 3.12 on target nodes
+  hosts: all
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: auto
+  tasks:
+    - name: Install Python 3.12 via raw
+      ansible.builtin.raw: |
+        if command -v dnf > /dev/null 2>&1; then
+          dnf install -y python3.12 python3.12-pip
+        elif command -v apt-get > /dev/null 2>&1; then
+          apt-get update && apt-get install -y python3.12 python3.12-venv python3-pip
+        else
+          echo "No supported package manager found" >&2
+          exit 1
+        fi
+      register: raw_result
+      changed_when: >
+        ('Nothing to do' not in raw_result.stdout) and
+        ('0 newly installed' not in raw_result.stdout)
+
 - name: Add SaltStack repository
   hosts: all
   roles:
